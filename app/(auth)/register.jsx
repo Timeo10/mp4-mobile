@@ -10,6 +10,42 @@ import useAppStore from '../../src/store/useAppStore';
 import { COLORS } from '../../src/utils/constants';
 import { register } from '../../src/api/auth';
 
+function RegisterField({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType,
+  secure,
+  icon,
+  showPassword,
+  onTogglePassword,
+}) {
+  return (
+    <View style={styles.inputGroup}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.inputWrapper}>
+        <Ionicons name={icon} size={18} color={COLORS.textSecondary} style={styles.inputIcon} />
+        <TextInput
+          style={[styles.input, { flex: 1 }]}
+          placeholder={placeholder}
+          placeholderTextColor={COLORS.textSecondary}
+          value={value}
+          onChangeText={onChangeText}
+          keyboardType={keyboardType || 'default'}
+          autoCapitalize={keyboardType === 'email-address' ? 'none' : 'words'}
+          secureTextEntry={secure && !showPassword}
+        />
+        {secure ? (
+          <TouchableOpacity onPress={onTogglePassword} style={styles.eyeBtn}>
+            <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={COLORS.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 export default function RegisterScreen() {
   const [form, setForm] = useState({
     nom: '', prenom: '', email: '',
@@ -43,38 +79,14 @@ export default function RegisterScreen() {
       const data = await register(form);
       const { token, user } = data;
   
-      setAuth(token, user);
-      router.replace('/(citoyen)/');
+      await setAuth(token, user);
+      router.replace('/');
     } catch (err) {
       Alert.alert('Erreur', err.response?.data?.error || "Erreur lors de l'inscription");
     } finally {
       setLoading(false);
     }
   };
-
-  const Field = ({ label, keyName, placeholder, keyboardType, secure, icon }) => (
-    <View style={styles.inputGroup}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.inputWrapper}>
-        <Ionicons name={icon} size={18} color={COLORS.textSecondary} style={styles.inputIcon} />
-        <TextInput
-          style={[styles.input, { flex: 1 }]}
-          placeholder={placeholder}
-          placeholderTextColor={COLORS.textSecondary}
-          value={form[keyName]}
-          onChangeText={set(keyName)}
-          keyboardType={keyboardType || 'default'}
-          autoCapitalize={keyboardType === 'email-address' ? 'none' : 'words'}
-          secureTextEntry={secure && !showPassword}
-        />
-        {secure && (
-          <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
-            <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={COLORS.textSecondary} />
-          </TouchableOpacity>
-        )}
-      </View>
-    </View>
-  );
 
   return (
     <KeyboardAvoidingView
@@ -95,17 +107,61 @@ export default function RegisterScreen() {
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={{ flex: 1, marginRight: 8 }}>
-              <Field label="Prénom *" keyName="prenom" placeholder="Jean" icon="person-outline" />
+              <RegisterField
+                label="Prénom *"
+                value={form.prenom}
+                onChangeText={set('prenom')}
+                placeholder="Jean"
+                icon="person-outline"
+              />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label="Nom *" keyName="nom" placeholder="Dupont" icon="person-outline" />
+              <RegisterField
+                label="Nom *"
+                value={form.nom}
+                onChangeText={set('nom')}
+                placeholder="Dupont"
+                icon="person-outline"
+              />
             </View>
           </View>
 
-          <Field label="Email *" keyName="email" placeholder="jean@example.com" keyboardType="email-address" icon="mail-outline" />
-          <Field label="Téléphone" keyName="telephone" placeholder="06 00 00 00 00" keyboardType="phone-pad" icon="call-outline" />
-          <Field label="Mot de passe *" keyName="password" placeholder="••••••••" secure icon="lock-closed-outline" />
-          <Field label="Confirmer le mot de passe *" keyName="password2" placeholder="••••••••" secure icon="lock-closed-outline" />
+          <RegisterField
+            label="Email *"
+            value={form.email}
+            onChangeText={set('email')}
+            placeholder="jean@example.com"
+            keyboardType="email-address"
+            icon="mail-outline"
+          />
+          <RegisterField
+            label="Téléphone"
+            value={form.telephone}
+            onChangeText={set('telephone')}
+            placeholder="06 00 00 00 00"
+            keyboardType="phone-pad"
+            icon="call-outline"
+          />
+          <RegisterField
+            label="Mot de passe *"
+            value={form.password}
+            onChangeText={set('password')}
+            placeholder="••••••••"
+            secure
+            icon="lock-closed-outline"
+            showPassword={showPassword}
+            onTogglePassword={() => setShowPassword((prev) => !prev)}
+          />
+          <RegisterField
+            label="Confirmer le mot de passe *"
+            value={form.password2}
+            onChangeText={set('password2')}
+            placeholder="••••••••"
+            secure
+            icon="lock-closed-outline"
+            showPassword={showPassword}
+            onTogglePassword={() => setShowPassword((prev) => !prev)}
+          />
 
           <TouchableOpacity style={styles.btn} onPress={handleRegister} disabled={loading}>
             {loading ? (

@@ -4,7 +4,8 @@ import {
   RefreshControl, ActivityIndicator, Modal, TextInput, Alert, ScrollView
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../src/utils/constants';
+import AppHeader from '../../src/components/layout/AppHeader';
+import { COLORS, RADIUS, SHADOWS, SPACING } from '../../src/theme';
 import {
     fetchSignalementsAdmin,
     changerStatut,
@@ -24,6 +25,7 @@ const STATUTS_LIST = ['signale', 'en_cours', 'collecte', 'valide', 'refuse'];
 export default function SignalementsAgentScreen() {
   const [signalements, setSignalements] = useState([]);
   const [agents, setAgents] = useState([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filterStatut, setFilterStatut] = useState('');
@@ -115,30 +117,69 @@ export default function SignalementsAgentScreen() {
     );
   };
 
+  const filteredSignalements = signalements.filter((item) => {
+    const query = search.trim().toLowerCase();
+    if (!query) {
+      return true;
+    }
+
+    return [
+      item.typeEncombrant,
+      item.adresse,
+      item.ville,
+      item.description,
+      item.citoyen?.prenom,
+      item.citoyen?.nom,
+      item.agent?.prenom,
+      item.agent?.nom,
+    ]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(query));
+  });
+
   if (loading) return (
     <View style={styles.centered}><ActivityIndicator size="large" color={COLORS.primary} /></View>
   );
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Signalements</Text>
-      </View>
+      <AppHeader
+        title="Signalements"
+        subtitle="Filtrez, assignez et mettez a jour les dossiers depuis cette vue de pilotage."
+      />
 
       {/* Filters */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filterRow}>
-        <TouchableOpacity style={[styles.chip, !filterStatut && styles.chipActive]} onPress={() => setFilterStatut('')}>
-          <Text style={[styles.chipText, !filterStatut && styles.chipTextActive]}>Tous</Text>
-        </TouchableOpacity>
-        {STATUTS_LIST.map(s => (
-          <TouchableOpacity key={s} style={[styles.chip, filterStatut === s && styles.chipActive]} onPress={() => setFilterStatut(s)}>
-            <Text style={[styles.chipText, filterStatut === s && styles.chipTextActive]}>{STATUS_CONFIG[s].label}</Text>
+      <View style={styles.filterSection}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filterRow}>
+          <TouchableOpacity style={[styles.chip, !filterStatut && styles.chipActive]} onPress={() => setFilterStatut('')}>
+            <Text style={[styles.chipText, !filterStatut && styles.chipTextActive]}>Tous</Text>
           </TouchableOpacity>
-        ))}
-      </ScrollView>
+          {STATUTS_LIST.map(s => (
+            <TouchableOpacity key={s} style={[styles.chip, filterStatut === s && styles.chipActive]} onPress={() => setFilterStatut(s)}>
+              <Text style={[styles.chipText, filterStatut === s && styles.chipTextActive]}>{STATUS_CONFIG[s].label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
+      <View style={styles.searchWrap}>
+        <Ionicons name="search-outline" size={18} color={COLORS.textSecondary} />
+        <TextInput
+          style={styles.searchInput}
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Rechercher un dossier, une adresse, un citoyen..."
+          placeholderTextColor={COLORS.textSecondary}
+        />
+        {search ? (
+          <TouchableOpacity onPress={() => setSearch('')}>
+            <Ionicons name="close-circle" size={18} color={COLORS.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       <FlatList
-        data={signalements}
+        data={filteredSignalements}
         keyExtractor={(item) => item._id}
         renderItem={renderItem}
         contentContainerStyle={styles.list}
@@ -231,21 +272,48 @@ export default function SignalementsAgentScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: COLORS.background },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: { backgroundColor: COLORS.primary, paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20 },
-  headerTitle: { fontSize: 24, fontWeight: '800', color: COLORS.white },
-  filterScroll: { backgroundColor: COLORS.white, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  filterRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  filterSection: {
+    paddingTop: SPACING.md,
+    paddingBottom: 6,
+  },
+  filterScroll: {
+    overflow: 'visible',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 4,
+    paddingHorizontal: 14,
+    height: 48,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.white,
+    ...SHADOWS.soft,
+  },
+  searchInput: {
+    flex: 1,
+    color: COLORS.text,
+    fontSize: 14,
+  },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, borderWidth: 1.5, borderColor: COLORS.border, backgroundColor: COLORS.white },
   chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   chipText: { fontSize: 12, fontWeight: '600', color: COLORS.textSecondary },
   chipTextActive: { color: COLORS.white },
-  list: { padding: 16, gap: 10 },
+  list: { padding: 16, gap: 10, paddingBottom: 28 },
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     backgroundColor: COLORS.white, borderRadius: 14, padding: 14,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3,
+    ...SHADOWS.soft,
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 },
   typeText: { fontSize: 14, fontWeight: '700', color: COLORS.text, flex: 1 },

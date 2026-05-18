@@ -24,11 +24,11 @@ export async function fetchSignalementsAdmin(params = {}) {
 }
 
 export async function changerStatut(id, statut, commentaire) {
-  const res = await api.patch(`/signalements/${id}/statut`, { statut, commentaire });
+  const res = await api.post(`/signalements/${id}/statut`, { statut, commentaire });
   return res.data;
 }
 
 export async function assignerAgent(id, agentId) {
-  const res = await api.patch(`/signalements/${id}/assigner`, { agentId });
+  const res = await api.post(`/signalements/${id}/assigner`, { agentId });
   return res.data;
 }

@@ -1,147 +1,306 @@
-import { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../src/utils/constants';
+import AppHeader from '../../src/components/layout/AppHeader';
+import LoadingScreen from '../../src/components/feedback/LoadingScreen';
+import EmptyState from '../../src/components/feedback/EmptyState';
+import SignalementsMap from '../../src/components/map/SignalementsMap';
 import { fetchSignalementsAdmin } from '../../src/api/signalement';
-
-// Note: install expo-location and react-native-maps for full map support
-// npx expo install react-native-maps expo-location
-// This screen shows a placeholder + list view when map is not available
-
-const STATUS_CONFIG = {
-  signale:  { label: 'Signalé',  color: '#F59E0B', bg: '#FEF3C7', icon: 'flag' },
-  en_cours: { label: 'En cours', color: '#3B82F6', bg: '#DBEAFE', icon: 'time' },
-  collecte: { label: 'Collecté', color: '#10B981', bg: '#D1FAE5', icon: 'checkmark-circle' },
-  valide:   { label: 'Validé',   color: '#8B5CF6', bg: '#EDE9FE', icon: 'star' },
-  refuse:   { label: 'Refusé',   color: '#EF4444', bg: '#FEE2E2', icon: 'close-circle' },
-};
+import { getStatusConfig, STATUS_OPTIONS } from '../../src/constants/status';
+import { COLORS, RADIUS, SHADOWS, SPACING } from '../../src/theme';
+import { formatSignalementDate, getMapMarkers, getSignalementAddress } from '../../src/utils/signalement';
 
 export default function CarteScreen() {
   const [signalements, setSignalements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterStatut, setFilterStatut] = useState('signale');
+  const [userLocation, setUserLocation] = useState(null);
 
   useEffect(() => {
-    const fetchData = async () => {
+    let active = true;
+
+    async function loadLocation() {
       try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          return;
+        }
+
+        const position = await Location.getCurrentPositionAsync({});
+        if (!active) {
+          return;
+        }
+
+        setUserLocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          latitudeDelta: 0.09,
+          longitudeDelta: 0.09,
+        });
+      } catch (error) {
+        console.error('Impossible de récupérer la position de l’utilisateur', error);
+      }
+    }
+
+    loadLocation();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function fetchData() {
+      try {
+        setLoading(true);
         const data = await fetchSignalementsAdmin({
           statut: filterStatut,
           limit: 50,
         });
-  
-        setSignalements(data?.signalements || []);
-      } catch (err) {
-        console.error(err);
+
+        if (active) {
+          setSignalements(data?.signalements || []);
+        }
+      } catch (error) {
+        console.error(error);
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
-    };
-  
+    }
+
     fetchData();
+
+    return () => {
+      active = false;
+    };
   }, [filterStatut]);
 
-  return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Ionicons name="map" size={24} color={COLORS.white} />
-        <Text style={styles.headerTitle}>Carte des signalements</Text>
-      </View>
+  const mappedSignalements = useMemo(() => getMapMarkers(signalements), [signalements]);
 
-      {/* Filtres statut */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filterRow}>
-        {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-          <TouchableOpacity
-            key={key}
-            style={[styles.chip, filterStatut === key && { backgroundColor: cfg.color, borderColor: cfg.color }]}
-            onPress={() => setFilterStatut(key)}
-          >
-            <Ionicons name={cfg.icon} size={13} color={filterStatut === key ? COLORS.white : cfg.color} />
-            <Text style={[styles.chipText, filterStatut === key && { color: COLORS.white }]}>{cfg.label}</Text>
-          </TouchableOpacity>
-        ))}
+  if (loading) {
+    return <LoadingScreen label="Chargement de la carte..." />;
+  }
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <AppHeader
+        title="Carte des signalements"
+        subtitle="Vue terrain consolidée pour suivre les points signalés et leur statut."
+        right={
+          <View style={styles.headerBadge}>
+            <Ionicons name="locate-outline" size={16} color={COLORS.white} />
+            <Text style={styles.headerBadgeText}>{mappedSignalements.length}</Text>
+          </View>
+        }
+      />
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterScroll}
+        contentContainerStyle={styles.filterRow}
+      >
+        {STATUS_OPTIONS.map((statusKey) => {
+          const config = getStatusConfig(statusKey);
+          const active = filterStatut === statusKey;
+          return (
+            <TouchableOpacity
+              key={statusKey}
+              style={[styles.chip, active && { backgroundColor: config.color, borderColor: config.color }]}
+              onPress={() => setFilterStatut(statusKey)}
+            >
+              <Ionicons
+                name={config.icon}
+                size={14}
+                color={active ? COLORS.white : config.color}
+              />
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>{config.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </ScrollView>
 
-      {/* Placeholder carte */}
-      <View style={styles.mapPlaceholder}>
-        <Ionicons name="map-outline" size={60} color={COLORS.border} />
-        <Text style={styles.mapPlaceholderText}>Carte interactive</Text>
-        <Text style={styles.mapPlaceholderSub}>
-          Intégrez react-native-maps{'\n'}pour afficher la carte GPS
-        </Text>
-        <View style={[styles.countBadge, { backgroundColor: STATUS_CONFIG[filterStatut]?.bg }]}>
-          <Ionicons name={STATUS_CONFIG[filterStatut]?.icon} size={16} color={STATUS_CONFIG[filterStatut]?.color} />
-          <Text style={[styles.countText, { color: STATUS_CONFIG[filterStatut]?.color }]}>
-            {signalements.length} signalement(s)
-          </Text>
-        </View>
+      <View style={styles.mapBlock}>
+        <SignalementsMap signalements={signalements} userLocation={userLocation} />
       </View>
 
-      {/* Liste */}
-      {loading ? (
-        <ActivityIndicator style={{ margin: 20 }} color={COLORS.primary} />
-      ) : (
-        <ScrollView style={styles.listContainer}>
-          {signalements.map((s) => {
-            const cfg = STATUS_CONFIG[s.statut];
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Signalements visibles</Text>
+        <Text style={styles.sectionMeta}>
+          {signalements.length} élément(s), dont {mappedSignalements.length} positionné(s)
+        </Text>
+      </View>
+
+      <View style={styles.list}>
+        {signalements.length === 0 ? (
+          <EmptyState
+            compact
+            icon="layers-outline"
+            title="Aucun signalement pour ce filtre"
+            subtitle="Changez de statut pour afficher un autre lot sur la carte."
+          />
+        ) : (
+          signalements.map((signalement) => {
+            const status = getStatusConfig(signalement.statut);
+            const hasCoordinates = Boolean(mappedSignalements.find((item) => item._id === signalement._id));
+
             return (
-              <View key={s._id} style={styles.listItem}>
-                <View style={[styles.dot, { backgroundColor: cfg?.color }]} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.listType}>{s.typeEncombrant}</Text>
-                  <Text style={styles.listAddr} numberOfLines={1}>{s.adresse}, {s.ville}</Text>
+              <View key={signalement._id} style={styles.card}>
+                <View style={[styles.iconWrap, { backgroundColor: status.bg }]}>
+                  <Ionicons
+                    name={hasCoordinates ? 'pin-outline' : 'warning-outline'}
+                    size={18}
+                    color={hasCoordinates ? status.color : COLORS.warning}
+                  />
                 </View>
-                <Text style={styles.listDate}>{new Date(s.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}</Text>
+                <View style={styles.cardBody}>
+                  <View style={styles.cardTop}>
+                    <Text style={styles.cardTitle}>{signalement.typeEncombrant}</Text>
+                    <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
+                      <Text style={[styles.statusBadgeText, { color: status.color }]}>{status.label}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.cardSubtitle}>{getSignalementAddress(signalement)}</Text>
+                  <Text style={styles.cardMeta}>{formatSignalementDate(signalement.createdAt)}</Text>
+                  {!hasCoordinates ? (
+                    <Text style={styles.warningText}>Coordonnées GPS absentes pour ce signalement.</Text>
+                  ) : null}
+                </View>
               </View>
             );
-          })}
-          {signalements.length === 0 && (
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>Aucun signalement pour ce statut</Text>
-            </View>
-          )}
-        </ScrollView>
-      )}
-    </View>
+          })
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  header: {
-    backgroundColor: COLORS.primary, flexDirection: 'row',
-    alignItems: 'center', gap: 10,
-    paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20,
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
   },
-  headerTitle: { fontSize: 22, fontWeight: '800', color: COLORS.white },
-  filterScroll: { backgroundColor: COLORS.white, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  filterRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  content: {
+    paddingBottom: SPACING.xxl,
+  },
+  headerBadge: {
+    minWidth: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADIUS.round,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  headerBadgeText: {
+    color: COLORS.white,
+    fontWeight: '800',
+  },
+  filterScroll: {
+    marginTop: SPACING.md,
+  },
+  filterRow: {
+    paddingHorizontal: SPACING.md,
+    gap: SPACING.sm,
+  },
   chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20,
-    borderWidth: 1.5, borderColor: COLORS.border, backgroundColor: COLORS.white,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: RADIUS.round,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    backgroundColor: COLORS.surface,
   },
-  chipText: { fontSize: 12, fontWeight: '600', color: COLORS.textSecondary },
-  mapPlaceholder: {
-    height: 200, backgroundColor: '#EFF6FF',
-    justifyContent: 'center', alignItems: 'center', gap: 6, borderBottomWidth: 1, borderBottomColor: COLORS.border,
+  chipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
   },
-  mapPlaceholderText: { fontSize: 16, fontWeight: '700', color: COLORS.textSecondary },
-  mapPlaceholderSub: { fontSize: 12, color: COLORS.textSecondary, textAlign: 'center' },
-  countBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6, marginTop: 6,
+  chipTextActive: {
+    color: COLORS.white,
   },
-  countText: { fontWeight: '700', fontSize: 13 },
-  listContainer: { flex: 1, padding: 12 },
-  listItem: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: COLORS.white, borderRadius: 10, padding: 12, marginBottom: 8,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
+  mapBlock: {
+    padding: SPACING.md,
   },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  listType: { fontSize: 13, fontWeight: '600', color: COLORS.text },
-  listAddr: { fontSize: 11, color: COLORS.textSecondary, marginTop: 1 },
-  listDate: { fontSize: 11, color: COLORS.textSecondary },
-  empty: { alignItems: 'center', padding: 30 },
-  emptyText: { color: COLORS.textSecondary },
+  sectionHeader: {
+    paddingHorizontal: SPACING.md,
+    marginBottom: SPACING.sm,
+    gap: 2,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  sectionMeta: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+  },
+  list: {
+    paddingHorizontal: SPACING.md,
+    gap: SPACING.sm,
+  },
+  card: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+    padding: SPACING.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    ...SHADOWS.soft,
+  },
+  iconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardBody: {
+    flex: 1,
+    gap: 4,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cardTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  statusBadge: {
+    borderRadius: RADIUS.round,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  cardSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+  cardMeta: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+  },
+  warningText: {
+    fontSize: 12,
+    color: COLORS.warning,
+    fontWeight: '600',
+  },
 });

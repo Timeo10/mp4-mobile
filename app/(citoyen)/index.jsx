@@ -6,16 +6,11 @@ import {
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import useAppStore from '../../src/store/useAppStore';
-import { COLORS } from '../../src/utils/constants';
+import AppHeader from '../../src/components/layout/AppHeader';
+import { getStatusConfig } from '../../src/constants/status';
+import { COLORS, SHADOWS } from '../../src/theme';
 import { fetchSignalements } from '../../src/api/signalement';
-
-const STATUS_CONFIG = {
-  signale:   { label: 'Signalé',    color: '#F59E0B', bg: '#FEF3C7', icon: 'flag-outline' },
-  en_cours:  { label: 'En cours',   color: '#3B82F6', bg: '#DBEAFE', icon: 'time-outline' },
-  collecte:  { label: 'Collecté',   color: '#10B981', bg: '#D1FAE5', icon: 'checkmark-circle-outline' },
-  valide:    { label: 'Validé',     color: '#8B5CF6', bg: '#EDE9FE', icon: 'star-outline' },
-  refuse:    { label: 'Refusé',     color: '#EF4444', bg: '#FEE2E2', icon: 'close-circle-outline' },
-};
+import { formatSignalementDate } from '../../src/utils/signalement';
 
 export default function AccueilCitoyenScreen() {
   const { user } = useAppStore();
@@ -38,6 +33,10 @@ export default function AccueilCitoyenScreen() {
   useEffect(() => { fetchData(); }, []);
 
   const onRefresh = () => { setRefreshing(true); fetchData(); };
+  const nextMilestone = Math.ceil(((user?.points || 0) + 1) / 50) * 50;
+  const progressToNextMilestone = nextMilestone
+    ? Math.min(100, Math.round(((user?.points || 0) / nextMilestone) * 100))
+    : 0;
 
   if (loading) return (
     <View style={styles.centered}>
@@ -50,17 +49,16 @@ export default function AccueilCitoyenScreen() {
       style={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>Bonjour, {user?.prenom} 👋</Text>
-          <Text style={styles.headerSub}>Ensemble, gardons notre ville propre</Text>
-        </View>
-        <View style={styles.pointsBadge}>
-          <Ionicons name="star" size={16} color="#F59E0B" />
-          <Text style={styles.pointsText}>{user?.points || 0} pts</Text>
-        </View>
-      </View>
+      <AppHeader
+        title={`Bonjour, ${user?.prenom || 'citoyen'}`}
+        subtitle="Ensemble, gardons notre ville propre et les collectes mieux localisées."
+        right={
+          <View style={styles.pointsBadge}>
+            <Ionicons name="star" size={16} color="#F59E0B" />
+            <Text style={styles.pointsText}>{user?.points || 0} pts</Text>
+          </View>
+        }
+      />
 
       {/* Quick stats */}
       <View style={styles.statsRow}>
@@ -75,6 +73,19 @@ export default function AccueilCitoyenScreen() {
             <Text style={styles.statLabel}>{stat.label}</Text>
           </View>
         ))}
+      </View>
+
+      <View style={styles.progressCard}>
+        <View style={styles.progressHeader}>
+          <Text style={styles.progressTitle}>Progression citoyenne</Text>
+          <Text style={styles.progressMeta}>{user?.points || 0} / {nextMilestone} pts</Text>
+        </View>
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${progressToNextMilestone}%` }]} />
+        </View>
+        <Text style={styles.progressText}>
+          Encore {Math.max(0, nextMilestone - (user?.points || 0))} point(s) pour atteindre le prochain palier.
+        </Text>
       </View>
 
       {/* CTA */}
@@ -99,12 +110,12 @@ export default function AccueilCitoyenScreen() {
           </View>
         ) : (
           signalements.slice(0, 5).map((s) => {
-            const cfg = STATUS_CONFIG[s.statut] || STATUS_CONFIG.signale;
+            const cfg = getStatusConfig(s.statut);
             return (
               <TouchableOpacity
                 key={s._id}
                 style={styles.signalCard}
-                onPress={() => router.push({ pathname: '/(citoyen)/signalements', params: { id: s._id } })}
+                onPress={() => router.push({ pathname: '/(citoyen)/detail', params: { id: s._id } })}
               >
                 <View style={[styles.signalIcon, { backgroundColor: cfg.bg }]}>
                   <Ionicons name={cfg.icon} size={20} color={cfg.color} />
@@ -112,6 +123,7 @@ export default function AccueilCitoyenScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.signalType}>{s.typeEncombrant}</Text>
                   <Text style={styles.signalAddr} numberOfLines={1}>{s.adresse}</Text>
+                  <Text style={styles.signalDate}>{formatSignalementDate(s.createdAt)}</Text>
                 </View>
                 <View style={[styles.statusBadge, { backgroundColor: cfg.bg }]}>
                   <Text style={[styles.statusText, { color: cfg.color }]}>{cfg.label}</Text>
@@ -126,15 +138,8 @@ export default function AccueilCitoyenScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: COLORS.background },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    backgroundColor: COLORS.primary, paddingHorizontal: 20,
-    paddingTop: 60, paddingBottom: 28,
-  },
-  greeting: { fontSize: 22, fontWeight: '800', color: COLORS.white },
-  headerSub: { fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
   pointsBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 20,
@@ -145,10 +150,51 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1, backgroundColor: COLORS.white, borderRadius: 14, padding: 14,
     alignItems: 'center', gap: 4,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3,
+    ...SHADOWS.soft,
   },
   statValue: { fontSize: 22, fontWeight: '800' },
   statLabel: { fontSize: 11, color: COLORS.textSecondary, fontWeight: '600' },
+  progressCard: {
+    marginHorizontal: 16,
+    marginTop: 2,
+    marginBottom: 8,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: COLORS.white,
+    ...SHADOWS.soft,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  progressTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  progressMeta: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  progressTrack: {
+    height: 10,
+    borderRadius: 999,
+    backgroundColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: COLORS.primary,
+  },
+  progressText: {
+    marginTop: 10,
+    color: COLORS.textSecondary,
+    fontSize: 12,
+  },
   ctaBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: COLORS.primary, margin: 16, marginTop: 4,
@@ -165,11 +211,12 @@ const styles = StyleSheet.create({
   signalCard: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: COLORS.white, borderRadius: 14, padding: 14, marginBottom: 10,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3,
+    ...SHADOWS.soft,
   },
   signalIcon: { width: 42, height: 42, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   signalType: { fontSize: 14, fontWeight: '600', color: COLORS.text },
   signalAddr: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
+  signalDate: { fontSize: 11, color: COLORS.textSecondary, marginTop: 2 },
   statusBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   statusText: { fontSize: 11, fontWeight: '700' },
 });

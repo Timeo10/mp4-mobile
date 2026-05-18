@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   View, Text, FlatList, StyleSheet,
-  ActivityIndicator, RefreshControl, Image
+  ActivityIndicator, RefreshControl
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import useAppStore from '../../src/store/useAppStore';
-import { COLORS } from '../../src/utils/constants';
+import AppHeader from '../../src/components/layout/AppHeader';
+import EmptyState from '../../src/components/feedback/EmptyState';
+import { COLORS, SHADOWS } from '../../src/theme';
 import { fetchClassement } from '../../src/api/utilisateurs';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
@@ -20,14 +22,17 @@ export default function ClassementScreen() {
   const fetchData = async () => {
     try {
       const data = await fetchClassement();
-      const classementData = data.classement || [];
-  
-      setClassement(classementData);
-  
-      const rank = classementData.findIndex((u) => u._id === user?._id);
+      const classementData = data?.classement || data?.users || data?.utilisateurs || data || [];
+      const normalized = Array.isArray(classementData) ? classementData : [];
+
+      setClassement(normalized);
+
+      const rank = normalized.findIndex((u) => u._id === user?._id);
       setMyRank(rank >= 0 ? rank + 1 : null);
     } catch (err) {
       console.error(err);
+      setClassement([]);
+      setMyRank(null);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -64,15 +69,17 @@ export default function ClassementScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Ionicons name="trophy" size={28} color="#F59E0B" />
-        <Text style={styles.headerTitle}>Classement</Text>
-        {myRank && (
-          <View style={styles.myRankBadge}>
-            <Text style={styles.myRankText}>Votre rang : #{myRank}</Text>
-          </View>
-        )}
-      </View>
+      <AppHeader
+        title="Classement"
+        subtitle="Suivez les citoyens les plus actifs et votre progression."
+        right={
+          myRank ? (
+            <View style={styles.myRankBadge}>
+              <Text style={styles.myRankText}>Rang #{myRank}</Text>
+            </View>
+          ) : null
+        }
+      />
 
       {/* Top 3 podium */}
       {classement.length >= 3 && (
@@ -100,20 +107,21 @@ export default function ClassementScreen() {
         renderItem={renderItem}
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchData(); }} tintColor={COLORS.primary} />}
+        ListEmptyComponent={
+          <EmptyState
+            icon="trophy-outline"
+            title="Aucun classement disponible"
+            subtitle="Le backend n'a renvoyé aucun citoyen classé pour le moment."
+          />
+        }
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: COLORS.background },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: {
-    backgroundColor: COLORS.primary, flexDirection: 'row',
-    alignItems: 'center', gap: 10,
-    paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20,
-  },
-  headerTitle: { fontSize: 22, fontWeight: '800', color: COLORS.white, flex: 1 },
   myRankBadge: {
     backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 20,
     paddingHorizontal: 10, paddingVertical: 4,
@@ -136,7 +144,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: COLORS.white, borderRadius: 14, padding: 14,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 2,
+    ...SHADOWS.soft,
   },
   rowMe: { borderWidth: 2, borderColor: COLORS.primary },
   rank: { fontSize: 18, width: 32, textAlign: 'center' },

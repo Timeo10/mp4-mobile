@@ -29,13 +29,15 @@ export default function LoginScreen() {
       const data = await login(email, password);
       const { token, user } = data;
   
-      setAuth(token, user);
-  
-      if (user.role === 'gestionnaire') router.replace('/(gestionnaire)/');
-      else if (user.role === 'agent') router.replace('/(agent)/');
-      else router.replace('/(citoyen)/');
+      await setAuth(token, user);
+      router.replace('/');
     } catch (err) {
-      Alert.alert('Erreur', err.response?.data?.error || 'Erreur de connexion');
+      const message =
+        err.response?.data?.error ||
+        (err.request ? "Impossible de joindre l'API. Vérifiez l'URL du serveur et le réseau." : null) ||
+        err.message ||
+        'Erreur de connexion';
+      Alert.alert('Erreur', message);
     } finally {
       setLoading(false);
     }

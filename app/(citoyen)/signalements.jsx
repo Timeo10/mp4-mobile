@@ -1,20 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
   View, Text, FlatList, StyleSheet,
-  TouchableOpacity, RefreshControl, ActivityIndicator, TextInput
+  TouchableOpacity, RefreshControl, ActivityIndicator
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../src/utils/constants';
+import AppHeader from '../../src/components/layout/AppHeader';
+import EmptyState from '../../src/components/feedback/EmptyState';
+import { getStatusConfig } from '../../src/constants/status';
+import { COLORS, SHADOWS } from '../../src/theme';
 import { fetchSignalements } from '../../src/api/signalement';
-
-const STATUS_CONFIG = {
-  signale:  { label: 'Signalé',   color: '#F59E0B', bg: '#FEF3C7', icon: 'flag-outline' },
-  en_cours: { label: 'En cours',  color: '#3B82F6', bg: '#DBEAFE', icon: 'time-outline' },
-  collecte: { label: 'Collecté',  color: '#10B981', bg: '#D1FAE5', icon: 'checkmark-circle-outline' },
-  valide:   { label: 'Validé',    color: '#8B5CF6', bg: '#EDE9FE', icon: 'star-outline' },
-  refuse:   { label: 'Refusé',    color: '#EF4444', bg: '#FEE2E2', icon: 'close-circle-outline' },
-};
+import { formatSignalementDate } from '../../src/utils/signalement';
 
 const STATUTS = ['Tous', 'signale', 'en_cours', 'collecte', 'valide', 'refuse'];
 
@@ -56,7 +52,7 @@ export default function SignalementsScreen() {
   };
 
   const renderItem = ({ item }) => {
-    const cfg = STATUS_CONFIG[item.statut] || STATUS_CONFIG.signale;
+    const cfg = getStatusConfig(item.statut);
     return (
       <TouchableOpacity
         style={styles.card}
@@ -73,7 +69,7 @@ export default function SignalementsScreen() {
             </View>
           </View>
           <Text style={styles.addrText} numberOfLines={1}>{item.adresse}, {item.ville}</Text>
-          <Text style={styles.dateText}>{new Date(item.createdAt).toLocaleDateString('fr-FR')}</Text>
+          <Text style={styles.dateText}>{formatSignalementDate(item.createdAt)}</Text>
           {item.pointsAttribues > 0 && (
             <View style={styles.pointsRow}>
               <Ionicons name="star" size={12} color="#F59E0B" />
@@ -92,10 +88,10 @@ export default function SignalementsScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Mes Signalements</Text>
-      </View>
+      <AppHeader
+        title="Mes signalements"
+        subtitle="Suivez l'avancement de vos demandes et ouvrez le détail de chaque dossier."
+      />
 
       {/* Filters */}
       <View style={styles.filterRow}>
@@ -106,7 +102,7 @@ export default function SignalementsScreen() {
             onPress={() => setFilterStatut(s)}
           >
             <Text style={[styles.filterText, filterStatut === s && styles.filterTextActive]}>
-              {s === 'Tous' ? 'Tous' : STATUS_CONFIG[s]?.label}
+              {s === 'Tous' ? 'Tous' : getStatusConfig(s)?.label}
             </Text>
           </TouchableOpacity>
         ))}
@@ -122,8 +118,11 @@ export default function SignalementsScreen() {
         onEndReachedThreshold={0.4}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons name="document-outline" size={48} color={COLORS.border} />
-            <Text style={styles.emptyText}>Aucun signalement trouvé</Text>
+            <EmptyState
+              icon="document-outline"
+              title="Aucun signalement trouvé"
+              subtitle="Créez un premier signalement ou ajustez votre filtre."
+            />
           </View>
         }
       />
@@ -132,13 +131,8 @@ export default function SignalementsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: COLORS.background },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: {
-    backgroundColor: COLORS.primary, paddingHorizontal: 20,
-    paddingTop: 60, paddingBottom: 20,
-  },
-  headerTitle: { fontSize: 24, fontWeight: '800', color: COLORS.white },
   filterRow: {
     flexDirection: 'row', flexWrap: 'wrap', gap: 8,
     paddingHorizontal: 16, paddingVertical: 12, backgroundColor: COLORS.white,
@@ -156,7 +150,7 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: COLORS.white, borderRadius: 14, padding: 14,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3,
+    ...SHADOWS.soft,
   },
   iconBox: { width: 46, height: 46, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 },
@@ -167,6 +161,5 @@ const styles = StyleSheet.create({
   dateText: { fontSize: 11, color: COLORS.textSecondary },
   pointsRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 3 },
   pointsLabel: { fontSize: 11, color: '#F59E0B', fontWeight: '700' },
-  empty: { alignItems: 'center', paddingTop: 60, gap: 12 },
-  emptyText: { color: COLORS.textSecondary, fontSize: 15 },
+  empty: { paddingTop: 60 },
 });

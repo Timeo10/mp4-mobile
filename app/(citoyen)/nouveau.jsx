@@ -6,13 +6,20 @@ import {
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { Image } from 'react-native';
-import { COLORS } from '../../src/utils/constants';
+import MapView, { Marker } from 'react-native-maps';
+import AppHeader from '../../src/components/layout/AppHeader';
+import { COLORS, RADIUS, SHADOWS, SPACING } from '../../src/theme';
 import { createSignalement } from '../../src/api/signalement';
 
 const TYPES = [
-  'Mobilier', 'Électroménager', 'Déchets verts',
-  'Matériaux', 'Électronique', 'Autre'
+  { label: 'Mobilier', value: 'meuble' },
+  { label: 'Électroménager', value: 'electromenager' },
+  { label: 'Électronique', value: 'electronique' },
+  { label: 'Déchets verts', value: 'materiel_jardin' },
+  { label: 'Matériaux', value: 'dechet_construction' },
+  { label: 'Autre', value: 'autre' },
 ];
 
 export default function NouveauSignalementScreen() {
@@ -20,6 +27,8 @@ export default function NouveauSignalementScreen() {
     description: '', typeEncombrant: '', adresse: '', ville: 'Amiens', codePostal: '80000',
   });
   const [photo, setPhoto] = useState(null);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [position, setPosition] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const set = (k) => (v) => setForm(f => ({ ...f, [k]: v }));
@@ -41,6 +50,39 @@ export default function NouveauSignalementScreen() {
     if (!result.canceled) setPhoto(result.assets[0]);
   };
 
+  const fillWithCurrentLocation = async () => {
+    try {
+      setLocationLoading(true);
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission refusée', 'L’accès à la localisation est nécessaire pour placer le signalement sur la carte.');
+        return;
+      }
+
+      const current = await Location.getCurrentPositionAsync({});
+      const reverse = await Location.reverseGeocodeAsync({
+        latitude: current.coords.latitude,
+        longitude: current.coords.longitude,
+      });
+
+      const address = reverse?.[0];
+      setPosition({
+        latitude: current.coords.latitude,
+        longitude: current.coords.longitude,
+      });
+      setForm((previous) => ({
+        ...previous,
+        adresse: [address?.streetNumber, address?.street].filter(Boolean).join(' ') || previous.adresse,
+        ville: address?.city || previous.ville,
+        codePostal: address?.postalCode || previous.codePostal,
+      }));
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible de récupérer votre position actuelle.');
+    } finally {
+      setLocationLoading(false);
+    }
+  };
+
   const handleSubmit = async () => {
     if (!form.description || !form.typeEncombrant || !form.adresse) {
       Alert.alert('Erreur', 'Veuillez remplir tous les champs obligatoires');
@@ -52,6 +94,11 @@ export default function NouveauSignalementScreen() {
   
       const data = new FormData();
       Object.entries(form).forEach(([k, v]) => data.append(k, v));
+
+      if (position) {
+        data.append('latitude', String(position.latitude));
+        data.append('longitude', String(position.longitude));
+      }
   
       if (photo) {
         data.append('photo', {
@@ -76,11 +123,10 @@ export default function NouveauSignalementScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Nouveau Signalement</Text>
-          <Text style={styles.headerSub}>Décrivez l'encombrant à collecter</Text>
-        </View>
+        <AppHeader
+          title="Nouveau signalement"
+          subtitle="Ajoutez une photo, l'adresse et si possible la position GPS pour une prise en charge plus rapide."
+        />
 
         <View style={styles.form}>
           {/* Type */}
@@ -88,11 +134,13 @@ export default function NouveauSignalementScreen() {
           <View style={styles.typeGrid}>
             {TYPES.map((t) => (
               <TouchableOpacity
-                key={t}
-                style={[styles.typeChip, form.typeEncombrant === t && styles.typeChipActive]}
-                onPress={() => set('typeEncombrant')(t)}
+                key={t.value}
+                style={[styles.typeChip, form.typeEncombrant === t.value && styles.typeChipActive]}
+                onPress={() => set('typeEncombrant')(t.value)}
               >
-                <Text style={[styles.typeText, form.typeEncombrant === t && styles.typeTextActive]}>{t}</Text>
+                <Text style={[styles.typeText, form.typeEncombrant === t.value && styles.typeTextActive]}>
+                  {t.label}
+                </Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -133,6 +181,47 @@ export default function NouveauSignalementScreen() {
             </View>
           </View>
 
+          <View style={styles.locationCard}>
+            <View style={styles.locationIntro}>
+              <View>
+                <Text style={styles.locationTitle}>Position GPS</Text>
+                <Text style={styles.locationText}>
+                  Ajoutez votre localisation actuelle pour rendre la carte agent exploitable.
+                </Text>
+              </View>
+              <TouchableOpacity style={styles.locationBtn} onPress={fillWithCurrentLocation} disabled={locationLoading}>
+                {locationLoading ? (
+                  <ActivityIndicator color={COLORS.white} />
+                ) : (
+                  <>
+                    <Ionicons name="locate-outline" size={18} color={COLORS.white} />
+                    <Text style={styles.locationBtnText}>Utiliser ma position</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {position ? (
+              <View style={styles.mapPreview}>
+                <MapView
+                  style={StyleSheet.absoluteFill}
+                  initialRegion={{
+                    latitude: position.latitude,
+                    longitude: position.longitude,
+                    latitudeDelta: 0.01,
+                    longitudeDelta: 0.01,
+                  }}
+                  scrollEnabled={false}
+                  zoomEnabled={false}
+                  rotateEnabled={false}
+                  pitchEnabled={false}
+                >
+                  <Marker coordinate={position} />
+                </MapView>
+              </View>
+            ) : null}
+          </View>
+
           {/* Photo */}
           <Text style={styles.label}>Photo (optionnel)</Text>
           {photo ? (
@@ -170,20 +259,14 @@ export default function NouveauSignalementScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  header: {
-    backgroundColor: COLORS.primary, paddingHorizontal: 20,
-    paddingTop: 60, paddingBottom: 24,
-  },
-  headerTitle: { fontSize: 24, fontWeight: '800', color: COLORS.white },
-  headerSub: { fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 4 },
-  form: { padding: 16, gap: 4 },
+  container: { flex: 1, backgroundColor: COLORS.background },
+  form: { padding: SPACING.md, gap: 4 },
   label: { fontSize: 13, fontWeight: '600', color: COLORS.text, marginBottom: 6, marginTop: 12 },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   typeChip: {
     paddingHorizontal: 14, paddingVertical: 8,
     borderRadius: 20, borderWidth: 1.5, borderColor: COLORS.border,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
   },
   typeChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   typeText: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary },
@@ -191,20 +274,61 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1.5, borderColor: COLORS.border, borderRadius: 12,
     paddingHorizontal: 14, paddingVertical: 12,
-    backgroundColor: COLORS.white, fontSize: 14, color: COLORS.text,
+    backgroundColor: COLORS.surface, fontSize: 14, color: COLORS.text,
   },
   textarea: { height: 100, paddingTop: 12 },
   inputRow: {
     flexDirection: 'row', alignItems: 'center',
     borderWidth: 1.5, borderColor: COLORS.border,
-    borderRadius: 12, paddingHorizontal: 12, backgroundColor: COLORS.white,
+    borderRadius: 12, paddingHorizontal: 12, backgroundColor: COLORS.surface,
   },
   inputIcon: { marginRight: 6 },
+  locationCard: {
+    marginTop: SPACING.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    gap: SPACING.md,
+    ...SHADOWS.card,
+  },
+  locationIntro: {
+    gap: SPACING.md,
+  },
+  locationTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  locationText: {
+    marginTop: 4,
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  locationBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 46,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+  },
+  locationBtnText: {
+    color: COLORS.white,
+    fontWeight: '700',
+  },
+  mapPreview: {
+    height: 180,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    backgroundColor: COLORS.surfaceMuted,
+  },
   photoRow: { flexDirection: 'row', gap: 12 },
   photoBtn: {
     flex: 1, borderWidth: 1.5, borderColor: COLORS.primary, borderRadius: 12,
     borderStyle: 'dashed', padding: 18, alignItems: 'center', gap: 6,
-    backgroundColor: '#F0FDF4',
+    backgroundColor: COLORS.surface,
   },
   photoBtnText: { color: COLORS.primary, fontWeight: '600', fontSize: 13 },
   photoPreview: { position: 'relative' },
@@ -214,8 +338,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     backgroundColor: COLORS.primary, borderRadius: 14,
     height: 54, gap: 8, marginTop: 20, marginBottom: 40,
-    shadowColor: COLORS.primary, shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
+    ...SHADOWS.card,
   },
   submitText: { color: COLORS.white, fontSize: 16, fontWeight: '700' },
 });

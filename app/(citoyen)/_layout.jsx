@@ -1,67 +1,64 @@
 import { Tabs } from 'expo-router';
 import { View, Platform, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../src/utils/constants';
+import RouteGate from '../../src/components/layout/RouteGate';
+import { COLORS } from '../../src/theme';
+import { BASE_TAB_SCREEN_OPTIONS } from '../../src/navigation/tabBarOptions';
 
 export default function CitoyenLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.textSecondary,
-        tabBarStyle: {
-          backgroundColor: COLORS.white,
-          borderTopWidth: 1,
-          borderTopColor: COLORS.border,
-          paddingBottom: Platform.OS === 'ios' ? 20 : 8,
-          paddingTop: 8,
-          height: Platform.OS === 'ios' ? 80 : 64,
-        },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Accueil',
-          tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="signalements"
-        options={{
-          title: 'Signalements',
-          tabBarIcon: ({ color, size }) => <Ionicons name="list-outline" size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="nouveau"
-        options={{
-          title: '',
-          tabBarLabel: () => null,
-          tabBarIcon: () => (
-            <View style={styles.plusBtn}>
-              <Ionicons name="add" size={28} color={COLORS.white} />
-            </View>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="classement"
-        options={{
-          title: 'Classement',
-          tabBarIcon: ({ color, size }) => <Ionicons name="trophy-outline" size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="profil"
-        options={{
-          title: 'Profil',
-          tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" size={size} color={color} />,
-        }}
-      />
-    </Tabs>
+    <RouteGate allowedRoles={['citoyen']}>
+      <Tabs
+        screenOptions={BASE_TAB_SCREEN_OPTIONS}
+      >
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'Accueil',
+            tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="signalements"
+          options={{
+            title: 'Signalements',
+            tabBarIcon: ({ color, size }) => <Ionicons name="list-outline" size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="nouveau"
+          options={{
+            title: '',
+            tabBarLabel: () => null,
+            tabBarIcon: () => (
+              <View style={styles.plusBtn}>
+                <Ionicons name="add" size={28} color={COLORS.white} />
+              </View>
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="classement"
+          options={{
+            title: 'Classement',
+            tabBarIcon: ({ color, size }) => <Ionicons name="trophy-outline" size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="profil"
+          options={{
+            title: 'Profil',
+            tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="detail"
+          options={{
+            href: null,
+          }}
+        />
+      </Tabs>
+    </RouteGate>
   );
 }
 

@@ -16,16 +16,15 @@ const useAppStore = create((set) => ({
         return;
       }
 
-      // idéalement : récupérer le profil API JSON ici
-      // si ton endpoint /auth/profile renvoie une vue EJS, il faut créer
-      // un endpoint API dédié, par ex /api/auth/profile ou /auth/me
+      const res = await api.get("/auth/profile");
 
       set({
         isAuthenticated: true,
-        user: null,
+        user: res.data?.user || res.data || null,
         booting: false,
       });
     } catch (e) {
+      await SecureStore.deleteItemAsync("token");
       set({ isAuthenticated: false, user: null, booting: false });
     }
   },

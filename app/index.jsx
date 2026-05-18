@@ -1,17 +1,12 @@
-import { ActivityIndicator, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import useAppStore from '../src/store/useAppStore';
-import { COLORS } from '../src/utils/constants';
+import LoadingScreen from '../src/components/feedback/LoadingScreen';
 
 export default function IndexPage() {
   const { isAuthenticated, user, booting } = useAppStore();
 
-  if (booting) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-      </View>
-    );
+  if (booting || (isAuthenticated && !user)) {
+    return <LoadingScreen label="Redirection vers votre espace..." />;
   }
 
   if (!isAuthenticated) {

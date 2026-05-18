@@ -6,16 +6,16 @@ export async function fetchUtilisateurs(role = "all") {
 }
 
 export async function toggleUtilisateur(id) {
-  const res = await api.patch(`/admin/utilisateurs/${id}/toggle`);
+  const res = await api.post(`/admin/utilisateurs/${id}/toggle`);
   return res.data;
 }
 
 export async function createAgent(payload) {
-  const res = await api.post(`/admin/utilisateurs`, payload);
+  const res = await api.post(`/admin/utilisateurs/create`, payload);
   return res.data;
 }
 
 export async function fetchClassement() {
-  const res = await api.get(`/users/classement`);
+  const res = await api.get(`/classement`);
   return res.data;
 }

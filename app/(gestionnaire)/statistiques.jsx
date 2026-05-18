@@ -4,7 +4,8 @@ import {
   TouchableOpacity, ActivityIndicator, RefreshControl
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../src/utils/constants';
+import AppHeader from '../../src/components/layout/AppHeader';
+import { COLORS, SHADOWS } from '../../src/theme';
 import { fetchDashboard, fetchChartData } from '../../src/api/dashboard';
 
 const CHART_TYPES = [
@@ -61,10 +62,15 @@ export default function StatistiquesScreen() {
       style={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchStats(); }} tintColor={COLORS.primary} />}
     >
-      <View style={styles.header}>
-        <Ionicons name="bar-chart" size={24} color={COLORS.white} />
-        <Text style={styles.headerTitle}>Statistiques</Text>
-      </View>
+      <AppHeader
+        title="Statistiques"
+        subtitle="Vue synthétique de l’activité, des volumes et des tendances de traitement."
+        right={
+          <View style={styles.headerIcon}>
+            <Ionicons name="bar-chart" size={20} color={COLORS.white} />
+          </View>
+        }
+      />
 
       {/* KPI cards */}
       <View style={styles.kpiGrid}>
@@ -132,15 +138,18 @@ export default function StatistiquesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: COLORS.background },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: {
-    backgroundColor: COLORS.primary, flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20,
+  headerIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  headerTitle: { fontSize: 22, fontWeight: '800', color: COLORS.white },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, padding: 16 },
-  kpiCard: { width: '47%', borderRadius: 14, padding: 16, alignItems: 'center', gap: 4 },
+  kpiCard: { width: '47%', borderRadius: 14, padding: 16, alignItems: 'center', gap: 4, ...SHADOWS.soft },
   kpiVal: { fontSize: 24, fontWeight: '800' },
   kpiLbl: { fontSize: 12, fontWeight: '600' },
   chartTabs: {
@@ -157,7 +166,7 @@ const styles = StyleSheet.create({
   chartTabTextActive: { color: COLORS.white },
   chartCard: {
     backgroundColor: COLORS.white, margin: 16, marginTop: 4, borderRadius: 16, padding: 16,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.07, shadowRadius: 10, elevation: 4,
+    ...SHADOWS.soft,
   },
   chartTitle: { fontSize: 15, fontWeight: '700', color: COLORS.text, marginBottom: 16 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
